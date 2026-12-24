@@ -21,8 +21,67 @@
   }), { rootMargin: '-50% 0px -49.9%' });
   $$('[data-tone]:not(body)').forEach(s => middle.observe(s));
 
-  // The light behind the portrait rests while the first screen is out of view
-  new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('away', !e.isIntersecting))).observe($('.hello'));
+  // The faint ring of videos behind the name. It is copied from the video list below, so new uploads join by themselves.
+  // Seen from inside the ring: covers near the edge of the screen are closer, so they are taller.
+  const hello = $('.hello'), arc = $('.arc');
+  const ring = $$('.rail img').map(i => { const c = i.cloneNode(); c.loading = 'eager'; c.fetchPriority = 'low'; arc.append(c); return c; });
+  let R = 0, gapAngle = 1, turned = 0, seen = true, last = 0, frame = 0;
+  const draw = () => {
+    // Slowly one way, then slowly back: there and back takes 80 seconds
+    const turnBy = -.62 * Math.sin(turned * Math.PI / 40), span = ring.length * gapAngle;
+    ring.forEach((c, i) => {
+      const t = ((i * gapAngle + turnBy) % span + span * 1.5) % span - span / 2, show = t > -1.2 && t < .5;
+      c.style.visibility = show ? '' : 'hidden';
+      if (show) c.style.transform = `translate3d(${(R * Math.sin(t)).toFixed(2)}px,0,${(R * (1 - Math.cos(t))).toFixed(2)}px) rotateY(${(-t).toFixed(4)}rad)`;
+    });
+  };
+  const lay3d = () => {
+    const w = hello.clientWidth, h = hello.clientHeight, tall = w < h, card = tall ? Math.min(w * .3, h * .17) : h * .27;
+    R = tall ? w * .72 : w * .47;
+    arc.style.perspective = (tall ? w * 1.5 : w * .85) + 'px';
+    arc.style.setProperty('--w', card + 'px');
+    gapAngle = card * 1.09 / R;
+    draw();
+  };
+  const spin = now => { turned += Math.min(.05, (now - last) / 1000 || 0); last = now; draw(); frame = seen ? requestAnimationFrame(spin) : 0; };
+  lay3d(); addEventListener('resize', lay3d);
+  arc.classList.add('on');
+  // The videos and the light behind the portrait rest while the first screen is out of view
+  new IntersectionObserver(es => {
+    seen = es[0].isIntersecting;
+    hello.classList.toggle('away', !seen);
+    if (seen && !frame && !still) { last = performance.now(); frame = requestAnimationFrame(spin); }
+  }).observe(hello);
+
+  // The title beside the big video: try every way to break it into lines and keep the one that fills the space best
+  const headline = $('.hit-text h2'), words2 = headline.textContent.trim().split(/\s+/);
+  const fit = () => {
+    headline.textContent = words2.join(' '); headline.style.fontSize = '';
+    const box = headline.parentNode, frameBox = $('.hit-frame');
+    if (box.offsetTop > frameBox.offsetTop + frameBox.offsetHeight - 1) return; // phones: it sits under the video
+    const W = box.clientWidth, go = $('.hit-go'), H = frameBox.offsetHeight - go.offsetHeight - parseFloat(getComputedStyle(go).marginTop);
+    const probe = document.createElement('span'); probe.style.cssText = 'position:absolute;visibility:hidden;font-size:100px'; headline.append(probe);
+    const wide = {}, width = (a, b) => wide[a + '-' + b] ??= (probe.textContent = words2.slice(a, b).join(' '), probe.offsetWidth);
+    let best = null;
+    const tryLines = (from, lines, widest) => {
+      if (from === words2.length) {
+        const size = Math.min(W / widest * 99, H / lines.length / .98, 190), fill = Math.min(1, size * widest / 100 / W);
+        const short = Math.min(...lines.map(l => width(...l))) / widest; // a tiny word alone on a line looks lost
+        const score = size * (fill > .9 ? 1 : fill * .5) * (.55 + .45 * short);
+        if (!best || score > best.score) best = { score, size, lines };
+        return;
+      }
+      if (lines.length < 5) for (let to = from + 1; to <= words2.length; to++) tryLines(to, [...lines, [from, to]], Math.max(widest, width(from, to)));
+    };
+    tryLines(0, [], 1);
+    headline.style.fontSize = best.size.toFixed(1) + 'px';
+    headline.replaceChildren(...best.lines.flatMap(([a, b]) => { const s = document.createElement('span'); s.textContent = words2.slice(a, b).join(' '); return [s, ' ']; }));
+  };
+  fit(); addEventListener('resize', fit); document.fonts?.ready.then(fit);
+
+  // Photo wall: the slice under the pointer, or reached with the keyboard, opens
+  const slices = $$('.works li');
+  slices.forEach(li => ['pointerenter', 'focusin'].forEach(t => li.addEventListener(t, () => slices.forEach(s => s.classList.toggle('open', s === li)))));
 
   // Pointer: the glow drifts after it, glass lights up under it
   if (!still && matchMedia('(pointer: fine)').matches) {

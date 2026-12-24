@@ -87,14 +87,12 @@ if (!offline) {
 const locals = data.videos.filter(v => v !== hit).slice(0, KEEP - 1);
 data.videos = data.videos.filter(v => v === hit || locals.includes(v));
 
-const short = n => n >= 1e6 ? `${Math.floor(n / 1e5) / 10}M` : n >= 1e3 ? `${Math.floor(n / 1e3)}K` : `${n}`;
 const link = v => `href="${esc(v.url)}" target="_blank" rel="noopener" data-video="${esc(v.id)}" data-title="${esc(v.title)}"${v.platform === 'TikTok' ? ' data-tiktok' : ''}${v.wide ? ' data-wide' : ''}`;
 const image = v => `<img src="${esc(v.thumb)}" width="540" height="960" alt="" loading="lazy" draggable="false">`;
 
 const hitHtml = `
-          <div class="glass hit-count" data-in="left"><strong>${short(hit.views)}</strong><span>views on this one video</span></div>
-          <a class="frame hit-frame" data-in ${link(hit)} aria-label="Play: ${esc(hit.title)}">${image(hit)}</a>
-          <div class="glass hit-title" data-in="right"><h2>${esc(hit.title)}</h2><a class="button" ${link(hit)}>Play the video</a></div>
+          <a class="frame hit-frame" data-in="left" ${link(hit)} aria-label="Play: ${esc(hit.title)}">${image(hit)}</a>
+          <div class="hit-text" data-in="right"><h2>${esc(hit.title)}</h2><div class="hit-go"><a class="button" ${link(hit)}>Play the video</a><a class="hit-out" href="${esc(hit.url)}" target="_blank" rel="noopener">or watch it on ${esc(hit.platform)}</a></div></div>
           `;
 const railHtml = data.videos.filter(v => v !== hit).map((v, i) => `
             <li data-kind="${esc(v.kind)}"${i < 10 ? ' data-latest' : ''}><a ${link(v)}><span class="frame">${image(v)}</span><span class="name">${esc(v.title)}</span><small>${esc(v.platform)}</small></a></li>`).join('') + '\n          ';
